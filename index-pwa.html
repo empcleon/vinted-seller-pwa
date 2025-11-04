@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Vinted Seller">
+    <meta name="theme-color" content="#09B1BA">
+    <meta name="description" content="Asistente inteligente para vender en Vinted con IA">
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="./manifest.json">
+    
+    <!-- Iconos PWA -->
+    <link rel="icon" type="image/png" sizes="48x48" href="./icon-48x48.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192x192.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="./icon-192x192.png">
+    
+    <!-- Preload crítico para PWA -->
+    <link rel="preload" href="./service-worker.js" as="script">
+    
+    <title>Vinted Seller - Asistente de Venta</title>
+    
+    <!-- Estilos críticos para PWA -->
+    <style>
+        /* Splash Screen para PWA */
+        #splash {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #09B1BA, #0D9488);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            color: white;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        
+        .splash-icon {
+            width: 120px;
+            height: 120px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 24px;
+            animation: pulse 2s infinite;
+        }
+        
+        .splash-text {
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        
+        .splash-subtext {
+            font-size: 14px;
+            opacity: 0.8;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        /* Ocultar splash cuando React cargue */
+        .app-loaded #splash {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease-out;
+        }
+        
+        /* Optimizaciones táctiles PWA */
+        * {
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+        
+        input, textarea {
+            -webkit-user-select: text;
+            -moz-user-select: text;
+            -ms-user-select: text;
+            user-select: text;
+        }
+    </style>
+</head>
+<body>
+    <!-- Splash Screen PWA -->
+    <div id="splash">
+        <div class="splash-icon">
+            <span style="font-size: 48px;">🛍️</span>
+        </div>
+        <div class="splash-text">Vinted Seller</div>
+        <div class="splash-subtext">Cargando asistente de venta...</div>
+    </div>
+    
+    <!-- App React -->
+    <div id="root"></div>
+    
+    <!-- Scripts PWA -->
+    <script>
+        // Registrar Service Worker
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./service-worker.js')
+                    .then(registration => {
+                        console.log('PWA: Service Worker registrado:', registration);
+                        
+                        // Escuchar actualizaciones
+                        registration.addEventListener('updatefound', () => {
+                            const newWorker = registration.installing;
+                            newWorker.addEventListener('statechange', () => {
+                                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                                    // Nueva versión disponible
+                                    showUpdateAvailable();
+                                }
+                            });
+                        });
+                    })
+                    .catch(error => {
+                        console.log('PWA: Error registrando Service Worker:', error);
+                    });
+            });
+        }
+        
+        // Mostrar notificación de actualización
+        function showUpdateAvailable() {
+            const updateBanner = document.createElement('div');
+            updateBanner.innerHTML = `
+                <div style="
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    right: 0;
+                    background: #F59E0B;
+                    color: white;
+                    padding: 12px;
+                    text-align: center;
+                    z-index: 1000;
+                    font-weight: 600;
+                ">
+                    Nueva versión disponible
+                    <button onclick="location.reload()" style="
+                        margin-left: 12px;
+                        background: white;
+                        color: #F59E0B;
+                        border: none;
+                        padding: 6px 12px;
+                        border-radius: 4px;
+                        cursor: pointer;
+                    ">
+                        Actualizar
+                    </button>
+                </div>
+            `;
+            document.body.appendChild(updateBanner);
+        }
+        
+        // Detectar cuando la app está cargada
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                document.body.classList.add('app-loaded');
+            }, 1000);
+        });
+        
+        // PWA Install Prompt
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            window.deferredPrompt = e;
+        });
+        
+        // Manejar instalación exitosa
+        window.addEventListener('appinstalled', () => {
+            console.log('PWA: App instalada correctamente');
+            // Ocultar cualquier prompt pendiente
+            if (window.deferredPrompt) {
+                window.deferredPrompt = null;
+            }
+        });
+        
+        // Detectar modo standalone
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || 
+                           window.navigator.standalone || 
+                           document.referrer.includes('android-app://');
+        
+        if (isStandalone) {
+            document.body.classList.add('pwa-standalone');
+        }
+    </script>
+    
+    <!-- Scripts de React -->
+    <script src="/static/js/bundle.js"></script>
+    <script src="/static/css/main.css"></script>
+    
+    <!-- PWA Install Prompt Script -->
+    <script src="./install-prompt.js"></script>
+    
+    <!-- Analytics PWA (opcional) -->
+    <script>
+        // Detectar si es primera visita
+        if (!localStorage.getItem('pwa-installed') && window.matchMedia('(display-mode: standalone)').matches) {
+            localStorage.setItem('pwa-installed', 'true');
+            console.log('PWA: Primera instalación detectada');
+        }
+        
+        // Mejorar experiencia táctil
+        if ('ontouchstart' in window) {
+            document.body.classList.add('touch-device');
+        }
+    </script>
+</body>
+</html>
